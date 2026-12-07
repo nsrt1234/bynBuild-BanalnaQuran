@@ -1,0 +1,17 @@
+name: quran_app
+description: تطبيق القرآن الكريم الكامل، ختم القرآن على الغيب، وقراءة القرآن الكريم بالصوت والنص.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  audioplayers: ^6.1.0
+  shared_preferences: ^2.3.3
+
+flutter:
+  uses-material-design: true

@@ -1,0 +1,78 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.29.3"
+          channel: "stable"
+          cache: true
+
+      - name: Generate Android platform files
+        run: flutter create --platforms=android .
+
+      - name: Remove test directory
+        run: rm -rf test
+
+      - name: Configure Android manifest permissions and RTL
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest_path.read_text(encoding="utf-8")
+
+          permissions = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+              '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+          ]
+          for perm in permissions:
+              if perm not in content:
+                  if "<application" in content:
+                      content = content.replace("<application", perm + "\n    <application", 1)
+
+          if 'android:supportsRtl="true"' not in content:
+              content = content.replace("<application", '<application android:supportsRtl="true"', 1)
+
+          if 'android:usesCleartextTraffic="true"' not in content:
+              content = content.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+
+          manifest_path.write_text(content, encoding="utf-8")
+          PY
+
+      - name: Apply custom native Android files if present
+        run: |
+          if [ -d "native_android/app/src" ]; then
+            cp -rf native_android/app/src/* android/app/src/
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quran-app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
